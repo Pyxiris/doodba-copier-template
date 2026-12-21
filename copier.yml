@@ -23,6 +23,17 @@ _migrations:
   # ------------------------------------------------------------
   # Pyxiris Migrations:
 
+  - when: "{{ _stage == 'after' }}"
+    command:
+      - invoke
+      - --search-root={{ _copier_conf.src_path }}
+      - --collection=migrations
+      - pyxiris-migration
+      - --px-version=px0.0
+      - --migration=postgres-18-pgdata-volume
+      - "{{ _copier_conf.dst_path }}"
+      - "{{ _copier_conf.answers_file }}"
+
   # End Pyxiris Migrations
   # ------------------------------------------------------------
   # Doodba Migrations:
