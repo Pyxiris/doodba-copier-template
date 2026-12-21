@@ -10,6 +10,58 @@ from invoke import task
 from invoke.util import yaml
 
 
+# ------------------------------------------------------------
+# Pyxiris migration version plumbing
+def crosses_px_version(px_version, version_from, version_to):
+    """Tell if an update crosses a `px` local version.
+
+    The migration runs when local(to) >= px_version > local(from). A version
+    with no `px` local segment counts as older than every `px` version.
+    """
+
+    def px_key(text):
+        if text.startswith("px"):
+            local = text
+        elif "+" in text and text.split("+", 1)[1].startswith("px"):
+            local = text.split("+", 1)[1]
+        else:
+            return ()
+        return tuple(int(part) for part in local[2:].split("."))
+
+    declared = px_key(px_version)
+    return px_key(version_to) >= declared > px_key(version_from)
+
+
+@task
+def pyxiris_migration(c, px_version, migration, dst_path, answers_rel_path):
+    """Run a migration only when the update crosses this local px version."""
+    # Imports done here to avoid merge conflicts when rebasing.
+    import os
+    import sys
+
+    from invoke import Collection
+
+    if not crosses_px_version(
+        px_version,
+        os.environ["VERSION_FROM"],
+        os.environ["VERSION_TO"],
+    ):
+        return
+    Collection.from_module(sys.modules[__name__])[migration](
+        c, dst_path, answers_rel_path
+    )
+
+
+# End Pyxiris migration version plumbing
+
+# ------------------------------------------------------------
+# Pyxiris migration tasks:
+
+# End Pyxiris migration tasks
+# ------------------------------------------------------------
+# Doodba migration tasks:
+
+
 @task
 def from_doodba_scaffolding_to_copier(c):
     print("Removing remaining garbage from doodba-scaffolding.")
