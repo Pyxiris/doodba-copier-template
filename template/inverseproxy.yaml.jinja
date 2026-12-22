@@ -1,0 +1,104 @@
+{% if compose_version == "v1" -%}
+version: "2.4"
+
+{% else -%}
+name: "inverseproxy"
+
+{% endif -%}
+{%- set acme_email = (
+  "acme@" ~ smtp_canonical_default
+  if smtp_canonical_default
+  else "alerts@example.com"
+) -%}
+services:
+  proxy:
+    image: traefik:3
+    networks:
+      shared:
+        aliases: []
+      private:
+      public:
+    volumes:
+      - acme:/etc/traefik/acme:rw,Z
+    ports:
+      - 80:80
+      - 443:443
+      {%- if postgres_exposed and postgres_exposed_behind_traefik %}
+      - 5432:5432
+      {%- endif %}
+    depends_on:
+      - dockersocket
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ""
+      AWS_SECRET_ACCESS_KEY: ""
+      LEGO_EXPERIMENTAL_CNAME_SUPPORT: "true"
+    tty: true
+    command:
+      - "--entrypoints.web-insecure.address=:80"
+      - "--entrypoints.web-main.transport.respondingTimeouts.idleTimeout=60s"
+      - "--entrypoints.web-main.http.middlewares=global-error-502@docker"
+      - "--log.level=info"
+      - "--providers.docker.endpoint=http://dockersocket:2375"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=inverseproxy_shared"
+      - "--providers.docker=true"
+      - "--entrypoints.web-main.address=:443"
+      - "--entrypoints.web-main.http.tls.certResolver=letsencrypt"
+      - "--certificatesresolvers.letsencrypt.acme.caserver=https://acme-v02.api.letsencrypt.org/directory"
+      - "--certificatesresolvers.letsencrypt.acme.email={{ acme_email }}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/etc/traefik/acme/acme-v2.json"
+      - "--entrypoints.web-insecure.http.redirections.entryPoint.to=web-main"
+      - "--entrypoints.web-insecure.http.redirections.entryPoint.scheme=https"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web-insecure"
+      {%- if postgres_exposed and postgres_exposed_behind_traefik %}
+      - "--entrypoints.postgres.address=:5432"
+      {%- endif %}
+  dockersocket:
+    image: tecnativa/docker-socket-proxy
+    privileged: true
+    networks:
+      private:
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      SERVICES: 1
+      SWARM: 1
+      TASKS: 1
+    restart: unless-stopped
+  error-handling:
+    image: nginx:alpine
+    restart: unless-stopped
+    networks:
+      - shared
+    volumes:
+      - ./inverseproxy/error-handling/conf.d:/etc/nginx/conf.d:ro,z
+      - ./inverseproxy/error-handling/html:/usr/share/nginx/html:ro,z
+    labels:
+      traefik.docker.network: inverseproxy_shared
+      traefik.enable: "true"
+      traefik.http.routers.error-handling.rule: HostRegexp(`{any:.+}`)
+      traefik.http.routers.error-handling.entrypoints: web-main
+      traefik.http.routers.error-handling.priority: 1
+      traefik.http.routers.error-handling.service: global-error-handler
+      traefik.http.routers.error-handling.middlewares: global-error-502
+      traefik.http.middlewares.global-error-502.errors.status: 502
+      traefik.http.middlewares.global-error-502.errors.service: global-error-handler
+      traefik.http.middlewares.global-error-502.errors.query: "/{status}.html"
+      traefik.http.services.global-error-handler.loadbalancer.server.port: 80
+networks:
+  shared:
+    internal: true
+    driver_opts:
+      encrypted: 1
+  private:
+    internal: true
+    driver_opts:
+      encrypted: 1
+  public:
+    driver_opts:
+      encrypted: 1
+volumes:
+  acme:

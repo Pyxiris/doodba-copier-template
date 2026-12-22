@@ -7,6 +7,7 @@ _exclude:
   - /**.pyc
   - /**.pyo
   - tasks_downstream.py
+  - '{% if odoo_proxy != "traefik" or traefik_version != 3 %}inverseproxy*{% endif %}'
 
 _skip_if_exists:
   - odoo/custom/dependencies/*.txt
