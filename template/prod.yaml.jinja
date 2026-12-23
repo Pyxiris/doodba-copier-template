@@ -88,6 +88,11 @@ services:
             ) }}
       {%- endif %}
       {%- endif %}
+    command:
+      # Set workers and cron threads accouding to hardware.
+      - odoo
+      - --workers=4
+      - --max-cron-threads=1
 
   {% if postgres_version -%}
   db:
