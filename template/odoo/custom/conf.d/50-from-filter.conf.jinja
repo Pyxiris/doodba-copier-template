@@ -1,0 +1,6 @@
+{%- set from_filter_domains = (
+    ([smtp_canonical_default] if smtp_canonical_default else [])
+    + (smtp_canonical_domains or [])
+) | unique | sort -%}
+[options]
+from_filter = {{ from_filter_domains | join(",") }}

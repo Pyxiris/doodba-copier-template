@@ -8,6 +8,8 @@ _exclude:
   - /**.pyo
   - tasks_downstream.py
   - '{% if odoo_proxy != "traefik" or traefik_version != 3 %}inverseproxy*{% endif %}'
+  - "{% if not (smtp_relay_host and (smtp_canonical_default or smtp_canonical_domains))
+    %}odoo/custom/conf.d/50-from-filter.conf{% endif %}"
 
 _skip_if_exists:
   - odoo/custom/dependencies/*.txt
